@@ -1,0 +1,71 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: HearthSeat API - API Gateway + Lambda + Step Functions (Express). The frontend is hosted by AWS Amplify.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Your Amplify site URL (for example https://main.d1234abcd.amplifyapp.com). Use * while testing.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 30
+    CodeUri: backend/
+
+Resources:
+  ReshuffleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.reshuffle.handler
+
+  RedrawFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.redraw.handler
+
+  LateRsvpStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: EXPRESS
+      DefinitionUri: statemachine/late_rsvp.asl.json
+      DefinitionSubstitutions:
+        ReshuffleFunctionArn: !GetAtt ReshuffleFunction.Arn
+        RedrawFunctionArn: !GetAtt RedrawFunction.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref ReshuffleFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref RedrawFunction }
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.api.handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref LateRsvpStateMachine
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: states:StartSyncExecution
+              Resource: !Ref LateRsvpStateMachine
+      Events:
+        Plan: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /api/plan, Method: GET } }
+        Reset: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /api/reset, Method: POST } }
+        Mode: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /api/mode, Method: POST } }
+        LateRsvp: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /api/late-rsvp, Method: POST } }
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+
+Outputs:
+  ApiUrl:
+    Description: Put this in Amplify as the environment variable VITE_API_URL (no trailing slash)
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}

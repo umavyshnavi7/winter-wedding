@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HearthSeat: winter wedding seating drill</title>
+<meta name="claude:search" content="An animated 3D game-style seating planner for a winter wedding. Watch every family fight for the same warm tables, see three plans tried, then 400 guests take their seats around draughts, wheelchair access and feuding uncles, replan for a late family, then send the guests to a smaller fancy dining room (21 tables) beside the hall in waves: draughty tables first, who then take the warm seats.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--hud:#1d1830e6;--ink:#f4f0ff;--dim:#b3a9cc;--ok:#62e6a5;--obj:#f4bd4f;--bad:#ff6b6b}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a2342;color:var(--ink);font:500 13px Barlow,system-ui,sans-serif}
+canvas{display:block}#gl{position:fixed;inset:0}
+.p{position:fixed;background:var(--hud);border:1px solid #6d5f94;border-radius:4px;padding:8px 10px}
+#tasks{top:12px;left:12px;width:220px}#tasks b{font-size:19px;display:block}
+#tasks div{color:var(--dim);margin-top:5px}#tasks .on{color:var(--obj);font-weight:700}#tasks .done{color:var(--ok)}
+#msg{top:12px;left:50%;transform:translateX(-50%);width:min(380px,40vw);border:2px solid var(--ok);text-align:center;font-size:15px;font-weight:700}
+#msg.alert{border-color:var(--bad)}
+#map{top:12px;right:12px}#feed{right:12px;top:190px;width:200px}
+#feed div{display:flex;justify-content:space-between;margin-top:4px}
+#plan{position:fixed;inset:0;z-index:30;background:#0b1022ee;display:flex;align-items:center;justify-content:center;color:#fff}
+.pbox{width:min(780px,96vw);max-height:92vh;display:flex;flex-direction:column;background:#131c33;border:2px solid #f2c879;border-radius:14px;padding:14px 18px}
+.pbox h2{margin:0 0 6px;color:#f2c879}.pbox p{margin:0 0 8px;font-size:13px;opacity:.9}#pstat{margin-bottom:8px;font-weight:700}
+.pscroll{overflow:auto;flex:1;border:1px solid #6d5f94;border-radius:8px}
+#ptab{width:100%;border-collapse:collapse;font-size:13px}#ptab th{position:sticky;top:0;background:#1d2850;text-align:left;padding:6px 8px}#ptab td{padding:4px 8px;border-top:1px solid #2b3560}
+#ptab select{background:#0b1022;color:#fff;border:1px solid #6d5f94;border-radius:6px;padding:3px;max-width:230px}
+.pbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}#pgo{background:#f2c879;color:#131c33;font-weight:700}
+#mv{right:12px;top:80px;width:230px;display:none;z-index:5}#mv b{display:block;margin-bottom:4px}#mv button{display:flex;justify-content:space-between;width:100%;margin-top:4px}#mv .sel{background:#f2c879;color:#131c33}
+#bars{left:12px;bottom:12px;width:200px}
+meter{width:100%;height:10px}
+#ctl{right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:320px}
+button{font:700 13px Barlow,system-ui,sans-serif;color:var(--ink);background:#3a3058;border:1px solid #8d7cc0;border-radius:4px;padding:7px 10px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--obj)}
+#next{order:-1;background:#f2c879!important;color:#131c33;border-color:#f2c879!important;font-size:15px;padding:10px 18px}#next:hover{background:#ffd98f!important}#next:disabled{opacity:.5;cursor:default}
+#cap{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#000d;padding:6px 14px;font-weight:700;font-size:clamp(15px,2.4vw,26px);text-align:center;width:max-content;max-width:80vw}
+.tag{position:fixed;transform:translate(-50%,-100%);background:var(--hud);border:1px solid var(--obj);padding:2px 7px;font-weight:700;font-size:11px;white-space:nowrap;pointer-events:none}
+@media(max-width:720px){#tasks,#feed,#bars{display:none}#map{top:auto;bottom:130px;transform:scale(.7);transform-origin:bottom right}#msg{width:90vw}#cap{bottom:100px}}
+:root{--hud:#131c33d9;--ink:#fbf6ee;--dim:#b7c0d8;--obj:#f2c879}
+.p{border:1px solid #f2c87966;border-radius:12px;backdrop-filter:blur(8px)}
+#tasks b,#cap{font-family:'Cormorant Garamond',Georgia,serif;color:var(--obj)}#tasks b{font-size:26px}
+#cap{background:#131c33d9;border:1px solid #f2c87966;border-radius:30px;padding:6px 22px}
+button{background:#26335a;border-color:#f2c87999;border-radius:20px;padding:8px 14px}button:hover{background:#35467a}
+#tasks,#msg,#map,#feed,#bars,.tag{display:none!important}
+#ctl{left:50%;right:auto;transform:translateX(-50%);background:none;border:0;backdrop-filter:none;width:max-content;max-width:94vw;justify-content:center;padding:0;margin-bottom:env(safe-area-inset-bottom,0px)}
+#cap{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+#gl,#pad{touch-action:none;user-select:none}
+#pad{position:fixed;left:12px;bottom:110px;display:grid;grid-template-columns:repeat(3,48px);grid-auto-rows:44px;gap:4px}#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}
+.who{position:fixed;transform:translate(-50%,-100%);background:#131c33e6;border:2px solid #f2c879;border-radius:12px;padding:2px 8px;font-weight:700;font-size:12px;white-space:nowrap;pointer-events:none}.who.uncle{border-color:#ff6b6b}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div class="p" id="tasks"><b>HearthSeat</b>Winter wedding drill</div>
+<div class="p" id="msg" aria-live="polite">Loading the hall…</div>
+<div class="p" id="map"><canvas id="mm" width="160" height="140"></canvas></div>
+<div class="p" id="feed"></div><div class="p" id="mv"></div>
+<div id="plan"><div class="pbox"><h2>Seating table</h2>
+<p>Seat 400 guests at a winter wedding. Put grandparents away from the draught, leave space for wheelchairs (aisle tables), and keep the two uncles at separate tables (opposite sides). Pick a table for each group, or leave a row empty to seat that group by hand in the drill. The late RSVP family arrives later and is seated automatically.</p>
+<div id="pstat"></div><div class="pscroll"><table id="ptab"><thead><tr><th>Group</th><th>Guests</th><th>Type</th><th>Table</th><th>Rule check</th></tr></thead><tbody></tbody></table></div>
+<div class="pbtn"><button id="pauto">Auto-fill empty rows</button><button id="pclear">Clear all</button><button id="pgo">Start the drill</button></div></div></div>
+<div class="p" id="bars">Guests seated <span id="n">0</span><meter id="m1" max="400" value="0"></meter>Constraints met <span id="c">0</span><meter id="m2" max="1" value="0"></meter></div>
+<div id="cap"></div>
+<div id="pad"><button data-k="KeyW" aria-label="Forward">▲</button><button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyS" aria-label="Back">▼</button><button data-k="KeyD" aria-label="Right">▶</button></div>
+<div class="p" id="ctl"><button id="play">Pause</button><button id="planb">Seating table</button><button id="next">Next step</button><button id="cam">Overview</button><button id="couple">See the couple</button><button id="style">Style: cartoon</button><button id="people">See the guests</button><button id="meal">Dinner</button><button id="auto">Auto-seat dinner: off</button><button id="dining">Dining room</button><button id="late">Late RSVP</button><button id="move">Move a group</button><button id="again">Replay</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+if(!window.THREE){$('msg').textContent='The 3D library did not load. Reload the page.';throw 0}
+/* ---------- tables and guests ---------- */
+const T=[];
+for(let r=0;r<7;r++)for(let c=0;c<6;c++){
+  const x=[-20,-12.5,-5,5,12.5,20][c],z=-18+r*6;
+  const cold=Math.hypot(x+27,z-12)<17;
+  T.push({id:T.length+1,x,z,cold,aisle:Math.abs(x)===5,warm:1-(z+18)/48-(cold?.6:0),parties:[]});
+}
+const P=[];
+function party(name,size,o={}){const p={name,size,wheel:0,...o};p.units=size+p.wheel;P.push(p);return p}
+for(let i=1;i<=6;i++)party('Grandparents '+i,2,{grand:1});
+for(let i=1;i<=8;i++)party('Wheelchair family '+i,4,{wheel:1});
+party('Uncle Ravi’s group',4,{uncle:'R'});party('Uncle Mohan’s group',4,{uncle:'M'});
+let fam=0;
+for(let i=0;i<12;i++)for(const s of[8,6,5,4,3,2])party('Family '+(++fam),s);
+for(const s of[6,4,2])party('Family '+(++fam),s);
+const used=t=>t.parties.reduce((a,p)=>a+p.units,0);
+const byWarm=[...T].sort((a,b)=>b.warm-a.warm);
+function seat(p,ok=()=>true){const t=byWarm.find(t=>used(t)+p.units<=10&&ok(t));if(t){t.parties.push(p);p.t=t}return t}
+const G=P.filter(p=>p.grand),W=P.filter(p=>p.wheel),U=P.filter(p=>p.uncle);
+const R=P.filter(p=>!p.grand&&!p.wheel&&!p.uncle).sort((a,b)=>b.size-a.size);
+/* ---------- scene ---------- */
+const rn=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});
+rn.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene();S.background=new THREE.Color(0x0f1730);S.fog=new THREE.Fog(0x0f1730,70,170);
+rn.shadowMap.enabled=true;rn.shadowMap.type=THREE.PCFSoftShadowMap;
+const cam=new THREE.PerspectiveCamera(48,1,.1,300);
+S.add(new THREE.HemisphereLight(0xdfe8ff,0x5a3d33,.65));
+for(const[x,y,z,c,i]of[[0,9,-25,0xffc37a,.9],[-19,4,-28,0xff8a3d,.8],[19,4,-28,0xff8a3d,.8],[0,12,6,0xffdcae,.45]]){const l=new THREE.PointLight(c,i,34);l.position.set(x,y,z);S.add(l)}
+const sun=new THREE.DirectionalLight(0xffffff,.35);sun.position.set(14,34,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.001;Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42});S.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function add(geo,c,x,y,z,parent=S){const m=new THREE.Mesh(geo,typeof c=='number'?mat(c):c);m.position.set(x,y,z);parent.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl=(a,b,h,n=14)=>new THREE.CylinderGeometry(a,b,h,n);
+/* marble tile floor with gold inlay, drawn once and repeated */
+const tc=document.createElement('canvas');tc.width=tc.height=512;const tx=tc.getContext('2d');
+for(let i=0;i<4;i++){const x=i%2*256,y=(i>>1)*256;tx.fillStyle=i==1||i==2?'#efcfd0':'#f7f1e8';tx.fillRect(x,y,256,256);
+  tx.strokeStyle=i==1||i==2?'#ffffff22':'#a8927a55';for(let k=0;k<7;k++){tx.beginPath();tx.moveTo(x,y+k*41);tx.bezierCurveTo(x+80,y+k*29,x+150,y+256-k*23,x+256,y+256-k*37);tx.stroke()}
+  tx.strokeStyle='#d9ac4e';tx.lineWidth=7;tx.strokeRect(x+4,y+4,248,248);tx.lineWidth=2;
+  tx.beginPath();tx.moveTo(x+128,y+84);tx.lineTo(x+172,y+128);tx.lineTo(x+128,y+172);tx.lineTo(x+84,y+128);tx.closePath();tx.stroke()}
+const tile=new THREE.CanvasTexture(tc);tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(7,7.25);tile.anisotropy=8;
+add(box(56,.5,58),new THREE.MeshLambertMaterial({map:tile}),0,-.25,-3);
+
+
+add(box(3,.03,46),0xc9707d,0,.02,2);for(const x of[-1.6,1.6])add(box(.18,.05,46),0xf2c879,x,.03,2);
+/* panelled walls: ivory, gold mouldings, wine base */
+const wc=document.createElement('canvas');wc.width=wc.height=512;const w=wc.getContext('2d');
+w.fillStyle='#f8f2e9';w.fillRect(0,0,512,512);w.fillStyle='#8fa68a';w.fillRect(0,372,512,140);
+w.strokeStyle='#c99a3c';w.lineWidth=10;w.strokeRect(56,70,400,270);w.lineWidth=3;w.strokeRect(78,92,356,226);w.strokeRect(56,400,400,84);
+w.fillStyle='#c99a3c';w.fillRect(0,0,512,26);w.fillRect(0,362,512,14);w.fillRect(0,0,14,372);
+for(let y=130;y<300;y+=56)for(let x=120;x<420;x+=68){w.beginPath();w.moveTo(x,y-12);w.lineTo(x+8,y);w.lineTo(x,y+12);w.lineTo(x-8,y);w.fill()}
+const paper=new THREE.CanvasTexture(wc);paper.wrapS=THREE.RepeatWrapping;paper.repeat.set(7,1);paper.anisotropy=8;
+const wallMat=new THREE.MeshLambertMaterial({map:paper});
+add(box(56,8,.6),wallMat,0,4,-32);add(box(.6,8,58),wallMat.clone(),-28,4,-3);add(box(.6,8,32),wallMat.clone(),28,4,-16);add(box(.6,8,20),wallMat.clone(),28,4,16);add(box(.6,2.6,6),wallMat.clone(),28,6.7,3);
+
+add(box(.3,5,4),0x8fc7ff,-27.6,2.5,12);
+const flames=[];
+for(const x of[-16,0,16]){if(!x)continue;add(box(5,3.4,1),0x4d3b55,x*1.2,1.7,-31.2);flames.push(add(new THREE.ConeGeometry(1,2,7),new THREE.MeshBasicMaterial({color:0xffa53b}),x*1.2,1.4,-30.5))}
+/* wedding stage and couple */
+add(box(18,1.4,8),0xa8646f,0,.7,-27);add(box(19,.5,1.2),0xc28891,0,.25,-22.5);add(box(2.4,.05,4),0xd99aa2,0,.53,-22.4);add(box(2.4,.05,7),0xd99aa2,0,1.43,-26.5);
+add(new THREE.TorusGeometry(4.2,.3,8,30,Math.PI),0x3f7d5a,0,3.8,-29);
+for(const x of[-4.2,4.2])add(cyl(.3,.3,2.4),0x3f7d5a,x,2.6,-29);
+for(let i=0;i<19;i++){const a=i/18*Math.PI;add(new THREE.SphereGeometry(.45,8,6),i%2?0xffffff:0xff9ab5,Math.cos(a)*4.2,3.8+Math.sin(a)*4.2,-28.8)}
+/* Indian wedding couple: groom in sherwani and turban, bride in red saree */
+function person(x,bride){const p=new THREE.Group();p.position.set(x,1.4,-26.5);p.scale.setScalar(1.9);S.add(p);
+  const au=0xf2c04f,red=0xc1121f,ivory=0xf6e7c6,skin=0xc98e6c,main=bride?red:ivory;
+  const ball=(r,c,x,y,z)=>add(new THREE.SphereGeometry(r,10,8),c,x,y,z,p);
+  const band=(r,y,t=.04,c=au)=>add(new THREE.TorusGeometry(r,t,6,36),c,0,y,0,p).rotation.x=Math.PI/2;
+  const limb=(a,b,r,c)=>{const v=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(v),m=add(cyl(r,r,d.length(),10),c,0,0,0,p);m.position.copy(v).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize())};
+  if(bride){add(cyl(.34,1.05,1.95,28),red,0,.98,0,p);band(1.05,.07,.085);band(.99,.24,.03);band(.36,1.93,.06);
+    for(let i=0;i<60;i++){const a=i*.8,y=.4+(i%7)*.2,r=1.06-y*.37;ball(.04,au,Math.cos(a)*r,y,Math.sin(a)*r)}
+    for(let i=-2;i<=2;i++)limb([i*.05,1.8,.35],[i*.17,.1,1.03],.022,au);
+    add(cyl(.3,.33,.75,18),0x9b0f1a,0,2.25,0,p);
+    limb([.34,1.6,.36],[-.3,2.58,.22],.11,red);limb([.37,1.72,.38],[-.22,2.64,.27],.03,au);
+    add(new THREE.ConeGeometry(.95,2.7,24,1,true),new THREE.MeshLambertMaterial({color:0xe0243a,transparent:true,opacity:.6,side:2}),0,2.2,-.42,p)}
+  else{for(const l of[-.2,.2]){limb([l,.1,0],[l,1,0],.14,0xfff4dc);add(box(.3,.16,.55),0xa3121c,l,.08,.1,p);ball(.07,au,l,.14,.39)}
+    add(cyl(.4,.68,1.85,24),ivory,0,1.68,0,p);band(.68,.78,.06);band(.42,2.6,.05);
+    add(box(.09,1.65,.06),au,0,1.75,.55,p).rotation.x=-.15;
+    for(let i=0;i<6;i++)ball(.05,red,0,1.3+i*.22,.65-i*.035);
+    limb([-.3,2.55,.3],[.42,1.6,.5],.09,red);limb([-.3,2.55,.3],[-.45,1.2,.45],.09,red)}
+  for(const a of[-1,1]){limb([a*.38,2.5,0],[a*.62,1.95,.12],.12,main);limb([a*.62,1.95,.12],[a*.48,1.75,.5],.085,bride?skin:main);ball(.11,skin,a*.47,1.73,.56);
+    if(bride)for(let i=0;i<4;i++){const t=.45+i*.13;add(new THREE.TorusGeometry(.11,.022,6,14),i%2?red:au,a*(.62-.14*t),1.95-.2*t,.12+.38*t,p).rotation.x=1}}
+  for(let i=0;i<=26;i++){const t=i/26*Math.PI;ball(.095,i%3?0xfffaf2:red,Math.cos(t)*.36,2.62-Math.sin(t)*1.05,.3+Math.sin(t)*.4)}
+  add(cyl(.13,.13,.2,10),skin,0,2.72,0,p);ball(.46,skin,0,3.08,0);
+  for(const e of[-.16,.16]){ball(.052,0x1a1010,e,3.12,.43);ball(.085,au,e*2.9,2.92,.05)}
+  add(new THREE.TorusGeometry(.14,.028,6,12,Math.PI),0xa3122a,0,2.95,.43,p).rotation.z=Math.PI;
+  if(bride){add(new THREE.SphereGeometry(.5,20,10,0,7,0,1.2),0x1c1210,0,3.13,-.05,p);ball(.27,0x1c1210,0,3.15,-.48);
+    add(new THREE.SphereGeometry(.56,20,10,Math.PI,Math.PI,0,1.6),red,0,3.14,-.08,p);
+    add(new THREE.TorusGeometry(.56,.035,6,30,Math.PI),au,0,3.14,-.06,p);
+    limb([0,3.62,.1],[0,3.34,.45],.015,au);ball(.075,au,0,3.32,.47);ball(.04,red,0,3.22,.45);
+    for(let i=0;i<=8;i++){const t=i/8*Math.PI;ball(.055,au,Math.cos(t)*.28,2.68-Math.sin(t)*.22,.3+Math.sin(t)*.12)}
+    add(new THREE.TorusGeometry(.06,.012,6,12),au,.08,3,.47,p)}
+  else{add(new THREE.SphereGeometry(.53,20,10,0,7,0,1.35),red,0,3.2,-.03,p);
+    for(let i=0;i<3;i++)add(new THREE.TorusGeometry(.47-i*.07,.09,8,28),i==1?0xd92638:red,0,3.38+i*.13,-.03,p).rotation.set(Math.PI/2+.12*(i-1),.1*(i-1),0);
+    ball(.1,au,0,3.45,.48);add(new THREE.ConeGeometry(.08,.55,8),0xfffaf2,0,3.82,.42,p);
+    add(box(.24,.04,.04),0x1c1210,0,3.0,.45,p)}
+  return p}
+const couple=[person(-1.5,false),person(1.5,true)];
+/* happy faces and hearts for the finale */
+const happyBits=[],hearts=[];let happy=false;
+couple.forEach(p=>{const m=add(new THREE.CircleGeometry(.17,18,Math.PI,Math.PI),0x7a0f1e,0,2.98,.47,p);m.material.side=2;happyBits.push(m);
+  for(const e of[-1,1]){const c=add(new THREE.SphereGeometry(.075,10,8),0xff8fa3,e*.29,2.97,.36,p);c.scale.z=.4;happyBits.push(c);
+    happyBits.push(add(new THREE.TorusGeometry(.065,.018,6,10,Math.PI),0x1a1010,e*.16,3.15,.47,p))}});
+happyBits.forEach(m=>m.visible=false);
+function emojiSprite(ch,sc){const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');x.font='100px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,96,104);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));sp.scale.set(sc,sc,1);sp.visible=false;S.add(sp);return sp}
+for(let i=0;i<16;i++){const h=emojiSprite(i%4?'❤️':'✨',1.1+(i%3)*.3);h.userData={x:(i%8-3.5),ph:i*.7};hearts.push(h)}
+const faceSprite=emojiSprite('😊',2.4);faceSprite.position.set(0,10,-26.5);
+
+const spotlight=new THREE.PointLight(0xfff0d0,.7,16);spotlight.position.set(0,7,-23);S.add(spotlight);
+for(const t of T){
+  const col=t.cold?0xb9d8f5:new THREE.Color(0xf7eefc).lerp(new THREE.Color(0xffc98a),Math.max(0,t.warm)).getHex();
+  t.top=add(cyl(1.5,1.5,.18,24),col,t.x,1.15,t.z);t.top.userData.t=t;
+  add(cyl(1.52,1.75,1.05,24),t.cold?0xdbe9f7:0xfff6ea,t.x,.54,t.z);add(new THREE.SphereGeometry(.14,8,6),new THREE.MeshBasicMaterial({color:0xffd27a}),t.x,1.92,t.z);add(cyl(.16,.2,.5),0x3f7d5a,t.x,1.5,t.z);
+}
+const spot=(t,i)=>{const a=i/10*Math.PI*2;return[t.x+Math.cos(a)*2.05,t.z+Math.sin(a)*2.05]};
+/* guest parts: each is one instanced mesh shared by everyone */
+function part(geo){const m=new THREE.InstancedMesh(geo,mat(0xffffff),406);m.frustumCulled=false;S.add(m);return m}
+const wheel=new THREE.TorusGeometry(.42,.08,6,14);wheel.rotateY(Math.PI/2);
+const K={legs:part(box(.42,.6,.3)),skirt:part(cyl(.2,.45,.75,10)),body:part(box(.62,.75,.4)),head:part(new THREE.SphereGeometry(.3,10,8)),
+  hair:part(new THREE.SphereGeometry(.33,10,6,0,7,0,1.5)),long:part(box(.55,.6,.16)),bun:part(new THREE.SphereGeometry(.17,8,6)),
+  cane:part(cyl(.05,.05,1,6)),wl:part(wheel),wr:part(wheel),chair:part(box(.62,.12,.6))};
+const g=[],dummy=new THREE.Object3D(),root=new THREE.Object3D();root.add(dummy);
+/* kind: size, clothes, hair colour, skirt, long hair, bun, cane */
+const kinds={oldMan:[1.1,0x6b5b4b,0xeeeeee,0,0,0,1],oldWoman:[1.05,0x8a6a85,0xdddde6,1,0,1,1],
+  man:[1.3,0x3d5273,0x2a1b14,0,0,0,0],woman:[1.22,0xb5697a,0x3b2016,1,1,0,0],
+  youngMan:[1.2,0x5f8c80,0x141010,0,0,0,0],youngWoman:[1.15,0xd9a26c,0x5a2d12,1,1,0,0],child:[.8,0x8aa9c9,0x6a3b1a,0,0,0,0]};
+const mix=['man','woman','youngMan','youngWoman','child'];
+function guests(p){p.g=[];for(let k=0;k<p.size;k++){const chair=p.wheel&&!k;
+  const type=p.late&&chair?'oldWoman':p.grand&&!p.late?(k?'oldWoman':'oldMan'):chair?(p.g.length%2?'man':'oldMan'):p.uncle&&!k?'man':mix[(g.length+k)%5];
+  const i=g.length,o={p,i,x:0,z:27,path:null,type,chair,k:kinds[type]};g.push(o);p.g.push(o);
+  const[,cloth,hair]=o.k,c=(m,h)=>K[m].setColorAt(i,new THREE.Color(h));
+  c('legs',0x262338);c('skirt',cloth);c('body',cloth);c('head',[0xf1c7a5,0xc98e6c,0xa56b48][i%3]);c('hair',hair);c('long',hair);c('bun',hair);
+  c('cane',0x5a3418);c('wl',0x15151f);c('wr',0x15151f);c('chair',0x35b7e8)}
+  for(const m of Object.values(K)){m.count=g.length;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+P.forEach(guests);
+function send(p,delay,jump){const t=p.t;let i=0;for(const q of t.parties){if(q===p)break;i+=q.units}
+  p.g.forEach((o,k)=>{const[x,z]=spot(t,i+k);if(o.chair)setTimeout(()=>chairAt((t.id-1)*10+i+k,false));o.path=jump?[[o.x,o.z],[x,z]]:[[o.x,o.z],[0,24],[0,z+3],[x,z],[x,z]];o.s=clock+delay+k*.08;o.d=jump?2:2.6;o.jump=jump})}
+function place(o){let y=0,yaw=0;
+  if(o.path){const f=Math.min(1,Math.max(0,(clock-o.s)/o.d)),n=o.path.length-1,u=f*n,j=Math.min(n-1,u|0),v=u-j,a=o.path[j],b=o.path[j+1];
+    o.x=a[0]+(b[0]-a[0])*v;o.z=a[1]+(b[1]-a[1])*v;yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);if(o.jump)y=Math.sin(f*Math.PI)*6;if(f===1)o.path=null}
+  {const ft=o.mt&&clock>=o.s?o.mt:o.p.t;if(!o.path&&ft)yaw=Math.atan2(ft.x-o.x,ft.z-o.z)}
+  const hide=o.s===undefined||clock<o.s&&o.z>=27,[size,,,skirt,long,bun,cane]=o.k,ch=o.chair,dy=ch?.12:0;
+  root.position.set(o.x,y,o.z);root.rotation.y=yaw;root.scale.setScalar(hide?0:size);
+  const set=(m,on,x,py,z)=>{dummy.position.set(x,py,z);dummy.scale.setScalar(on?1:0);root.updateMatrixWorld(true);K[m].setMatrixAt(o.i,dummy.matrixWorld)};
+  set('legs',!skirt&&!ch,0,.3,0);set('skirt',skirt&&!ch,0,.45,0);set('body',1,0,.95+dy,0);set('head',1,0,1.6+dy,0);set('hair',1,0,1.66+dy,-.03);
+  set('long',long,0,1.42+dy,-.27);set('bun',bun,0,1.8+dy,-.3);set('cane',cane&&!ch,.45,.5,.2);
+  set('wl',ch,-.43,.42,0);set('wr',ch,.43,.42,0);set('chair',ch,0,.55,.05)}
+/* planner character */
+const me=new THREE.Group();S.add(me);
+const legs=[-.3,.3].map(x=>add(box(.35,1,.4),0x222038,x,.5,0,me));
+add(box(1.1,1.3,.7),0x1f1d30,0,1.65,0,me);add(box(.5,.5,.72),0xffffff,0,2,0,me);
+add(new THREE.SphereGeometry(.7,16,12),0xe8b896,0,2.95,0,me);
+add(new THREE.SphereGeometry(.75,16,8,0,7,0,1.5),0x4a2a22,0,3.05,0,me);
+me.position.set(0,0,22);let goal=[0,22];
+const ring=add(new THREE.TorusGeometry(2.6,.12,8,32),new THREE.MeshBasicMaterial({color:0xf4bd4f}),0,1.3,0);ring.rotation.x=Math.PI/2;
+/* chairs, fairy lights, winter trees and snow */
+const seats=new THREE.InstancedMesh(box(.65,.1,.6),mat(0xc9a45c),420),backs=new THREE.InstancedMesh(box(.65,.85,.1),mat(0xc9a45c),420);S.add(seats,backs);
+seats.frustumCulled=backs.frustumCulled=false;
+function chairAt(n,show){const t=T[n/10|0],[x,z]=spot(t,n%10),a=Math.atan2(t.x-x,t.z-z);dummy.scale.setScalar(show?1:0);dummy.rotation.set(0,a,0);
+  dummy.position.set(x,.5,z);dummy.updateMatrix();seats.setMatrixAt(n,dummy.matrix);
+  dummy.position.set(x-Math.sin(a)*.36,.95,z-Math.cos(a)*.36);dummy.updateMatrix();backs.setMatrixAt(n,dummy.matrix);
+  dummy.rotation.set(0,0,0);seats.instanceMatrix.needsUpdate=backs.instanceMatrix.needsUpdate=true}
+for(let n=0;n<420;n++)chairAt(n,true);
+const glow=new THREE.MeshBasicMaterial({color:0xffe3a3}),bulb=new THREE.SphereGeometry(.14,6,4);
+for(let i=0;i<=56;i++){const sag=Math.abs(Math.sin(i/56*Math.PI*7));add(bulb,glow,-28+i,7-sag,-31.5);for(const x of[-27.6,27.6])add(bulb,glow,x,6-sag*.7,-31+i*.98)}
+const flakes=new THREE.BufferGeometry(),fp=[];for(let i=0;i<900;i++)fp.push(Math.random()*110-55,Math.random()*34,Math.random()*100-52);
+flakes.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));
+const snow=new THREE.Points(flakes,new THREE.PointsMaterial({color:0xffffff,size:.22,transparent:true,opacity:.7}));S.add(snow);
+/* fancy wedding decor */
+const gold=0xe0b34f,tint=[0xfffaf2,0xf2c1c4,0xc9707d,0xf6d3b8].map(c=>new THREE.Color(c));
+const blooms=new THREE.InstancedMesh(new THREE.SphereGeometry(.24,7,5),mat(0xffffff),2600);let nb=0;
+function bloom(x,y,z,s=1,c=nb%4){dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(s);dummy.updateMatrix();blooms.setMatrixAt(nb,dummy.matrix);blooms.setColorAt(nb++,tint[c])}
+for(const t of T){for(let i=0;i<6;i++)bloom(t.x+Math.cos(i)*.45,1.75+(i%2)*.18,t.z+Math.sin(i)*.45);bloom(t.x,2.15,t.z,1.3,0)}
+for(let z=-18;z<=24;z+=6)for(const x of[-2.1,2.1]){add(cyl(.1,.25,2,8),gold,x,1,z);for(let i=0;i<9;i++)bloom(x+Math.cos(i*2.3)*.35,2.1+(i%3)*.22,z+Math.sin(i*2.3)*.35,1.2)}
+for(let i=0;i<260;i++)bloom(Math.sin(i*12.9)*1.4,.08,-22+i*.18,.35,1+i%2);
+for(let i=0;i<=120;i++){const u=i/120,sag=Math.abs(Math.sin(u*Math.PI*8))*1.3;for(const x of[-27.4,27.4])bloom(x,7.4-sag,-31+u*55,1.3);bloom(-27+u*54,7.6-sag,-31.3,1.3)}
+for(let i=0;i<=30;i++){const x=-9+i*.6;add(cyl(.32,.42,7,8),i%6<3?0xfff3e6:0xe8b4b8,x,4.9,-31.3)}
+for(const x of[-1.3,1.3])for(const z of[-1.3,1.3])add(cyl(.14,.1,1,8),0xc9a45c,7+x,1.9,-26.5+z);add(box(3.6,.16,3.6),0x8a5a3c,7,2.45,-26.5);
+for(const[r,y]of[[1.5,2.95],[1.1,3.85],[.7,4.65]]){add(cyl(r,r,.85,20),0xfff8f0,7,y,-26.5);for(let i=0;i<10;i++)bloom(7+Math.cos(i*.63)*r,y+.45,-26.5+Math.sin(i*.63)*r,.7)}
+for(const z of[-12,2,16]){add(cyl(.05,.05,4,5),gold,0,13,z);for(const[r,y]of[[2,11],[1.1,11.9]]){add(new THREE.TorusGeometry(r,.1,6,28),gold,0,y,z).rotation.x=Math.PI/2;
+  for(let i=0;i<10;i++){const a=i*.628;add(bulb,glow,Math.cos(a)*r,y+.3,z+Math.sin(a)*r)}}}
+/* grand entrance */
+for(const x of[-4.2,4.2]){add(box(1.5,.5,1.5),0xc9a45c,x,.25,25.4);add(cyl(.5,.6,4.4,16),0xfffaf2,x,2.7,25.4);add(box(1.4,.35,1.4),0xc9a45c,x,5.05,25.4);
+  for(let i=0;i<24;i++)bloom(x+Math.cos(i*.9)*.65,.6+i*.19,25.4+Math.sin(i*.9)*.65,1.1);
+  const drape=add(cyl(.12,.55,4.4,10),0xf2c1c4,x*.8,2.7,25.4);drape.rotation.z=x>0?-.06:.06;
+  for(const z of[27,29]){add(cyl(.05,.05,1.1,6),0xc9a45c,x*.65,.55,z);add(box(.4,.55,.4),0x6b5433,x*.65,1.3,z);add(bulb,glow,x*.65,1.3,z+.24).scale.setScalar(1.6)}}
+for(const r of[4.2,3.7])add(new THREE.TorusGeometry(r,.12,8,40,Math.PI),0xc9a45c,0,5.2,25.4);
+for(let i=0;i<=44;i++){const a=i/44*Math.PI;bloom(Math.cos(a)*3.95,5.2+Math.sin(a)*3.95,25.4,1.7)}
+const sc=document.createElement('canvas');sc.width=512;sc.height=128;const sx=sc.getContext('2d');
+sx.fillStyle='#f8f2e9';sx.fillRect(0,0,512,128);sx.strokeStyle='#c9a45c';sx.lineWidth=10;sx.strokeRect(8,8,496,112);
+sx.fillStyle='#7d5a2c';sx.font='italic bold 72px Georgia,serif';sx.textAlign='center';sx.textBaseline='middle';sx.fillText('Welcome',256,66);
+const sign=add(new THREE.PlaneGeometry(5,1.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),side:2}),0,6.5,25.5);
+add(box(3.4,.04,5),0xc9707d,0,.03,28.4);add(box(3.4,.5,5),0xc9a45c,0,-.27,28.4);
+/* fancy dining room beside the hall, joined by a wide doorway */
+const MC=[35,45,55],M=[];
+for(let r=0;r<7;r++)for(let c=0;c<3;c++){const x=MC[c],z=-18+r*6,cold=Math.hypot(x-28,z-3)<13.5;
+  M.push({id:M.length+1,x,z,cold,aisle:c===1,warm:1-(z+18)/48-(cold?.6:0),parties:[]})}
+const dineFloor=tile.clone();dineFloor.needsUpdate=true;dineFloor.repeat.set(4.25,7.25);
+add(box(34,.5,58),new THREE.MeshLambertMaterial({map:dineFloor,color:0xffe3e3}),45,-.25,-3);
+add(box(34,8,.6),wallMat.clone(),45,4,-32);add(box(34,8,.6),wallMat.clone(),45,4,26);add(box(.6,8,58),wallMat.clone(),62,4,-3);
+for(const z of[0,6]){add(cyl(.4,.45,6,14),0xc9a45c,28,3,z);add(box(1.2,.4,1.2),0xc9a45c,28,.2,z)}
+const dc=document.createElement('canvas');dc.width=512;dc.height=128;const dx=dc.getContext('2d');
+dx.fillStyle='#f8f2e9';dx.fillRect(0,0,512,128);dx.strokeStyle='#c9a45c';dx.lineWidth=10;dx.strokeRect(8,8,496,112);
+dx.fillStyle='#7d5a2c';dx.font='italic bold 64px Georgia,serif';dx.textAlign='center';dx.textBaseline='middle';dx.fillText('Dinner',256,66);
+add(new THREE.PlaneGeometry(4.6,1.15),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(dc),side:2}),27.6,6.7,3).rotation.y=Math.PI/2;
+for(const x of[38,52]){add(box(5,3.4,1),0x4d3b55,x,1.7,-31.2);flames.push(add(new THREE.ConeGeometry(1,2,7),new THREE.MeshBasicMaterial({color:0xffa53b}),x,1.4,-30.5))}
+for(const[x,z]of[[38,-14],[52,-14],[45,10]]){const l=new THREE.PointLight(0xffd9a0,.8,34);l.position.set(x,9,z);S.add(l)}
+for(const x of[38,52])for(const z of[-8,14]){add(cyl(.05,.05,4,5),gold,x,13,z);for(const[r,y]of[[2,11],[1.1,11.9]]){add(new THREE.TorusGeometry(r,.1,6,28),gold,x,y,z).rotation.x=Math.PI/2;
+  for(let i=0;i<10;i++){const a=i*.628;add(bulb,glow,x+Math.cos(a)*r,y+.3,z+Math.sin(a)*r)}}}
+for(let i=0;i<=60;i++){const u=i/60,sag=Math.abs(Math.sin(u*Math.PI*6))*1.2;bloom(28+u*34,7.5-sag,-31.3,1.3);bloom(28+u*34,7.5-sag,25.3,1.3)}
+const plates=new THREE.InstancedMesh(cyl(.32,.32,.04,14),mat(0xffffff),210),mseats=new THREE.InstancedMesh(box(.65,.1,.6),mat(0xb8404f),210),mbacks=new THREE.InstancedMesh(box(.65,.85,.1),mat(0xb8404f),210);
+S.add(plates,mseats,mbacks);plates.frustumCulled=mseats.frustumCulled=mbacks.frustumCulled=false;
+function mchairAt(n,show){const t=M[n/10|0],[x,z]=spot(t,n%10),a=Math.atan2(t.x-x,t.z-z);dummy.scale.setScalar(show?1:0);dummy.rotation.set(0,a,0);
+  dummy.position.set(x,.5,z);dummy.updateMatrix();mseats.setMatrixAt(n,dummy.matrix);
+  dummy.position.set(x-Math.sin(a)*.36,.95,z-Math.cos(a)*.36);dummy.updateMatrix();mbacks.setMatrixAt(n,dummy.matrix);
+  dummy.rotation.set(0,0,0);mseats.instanceMatrix.needsUpdate=mbacks.instanceMatrix.needsUpdate=true}
+for(const t of M){
+  const col=t.cold?0xb9d8f5:new THREE.Color(0xfffaf2).lerp(new THREE.Color(0xffd89a),Math.max(0,t.warm)).getHex();
+  t.top=add(cyl(1.5,1.5,.18,24),col,t.x,1.15,t.z);t.top.userData.t=t;add(cyl(1.52,1.75,1.05,24),t.cold?0xb7c9de:0xd9b25f,t.x,.54,t.z);
+  add(new THREE.TorusGeometry(1.5,.05,6,28),0xe0b34f,t.x,1.25,t.z).rotation.x=Math.PI/2;
+  add(cyl(.08,.14,.75,8),gold,t.x,1.6,t.z);add(bulb,glow,t.x,2.05,t.z);
+  for(let i=0;i<6;i++)bloom(t.x+Math.cos(i)*.55,1.4+(i%2)*.1,t.z+Math.sin(i)*.55,.9,i%4)}
+for(let n=0;n<210;n++){mchairAt(n,true);const t=M[n/10|0],a=n%10/10*Math.PI*2;
+  dummy.position.set(t.x+Math.cos(a)*1.15,1.27,t.z+Math.sin(a)*1.15);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);dummy.updateMatrix();plates.setMatrixAt(n,dummy.matrix)}
+dummy.position.set(0,0,0);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);
+blooms.count=nb;blooms.frustumCulled=false;S.add(blooms);dummy.scale.setScalar(1);
+S.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=o.receiveShadow=true}});
+/* woman greeting with namaste */
+const lady=new THREE.Group();lady.position.set(-3.1,0,27.9);lady.rotation.y=.9;lady.scale.setScalar(1.35);S.add(lady);
+add(cyl(.3,.6,1.5,16),0xb5476a,0,.75,0,lady);add(new THREE.TorusGeometry(.58,.05,6,30),0xc9a45c,0,.08,0,lady).rotation.x=Math.PI/2;
+const upper=new THREE.Group();upper.position.y=1.45;lady.add(upper);
+function limb(a,b,r,c){const p=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(p),m=add(cyl(r,r,d.length(),8),c,0,0,0,upper);m.position.copy(p).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize())}
+add(cyl(.3,.27,.75,14),0x2f7a6b,0,.37,0,upper);limb([-.28,.05,.25],[.3,.78,.12],.09,0xb5476a);
+for(const a of[-1,1]){limb([a*.34,.65,0],[a*.5,.22,.14],.09,0x2f7a6b);limb([a*.5,.22,.14],[a*.07,.42,.46],.075,0xc98e6c);add(box(.08,.26,.14),0xc98e6c,a*.045,.54,.48,upper).rotation.z=a*.1;
+  add(new THREE.SphereGeometry(.07,8,6),0xf2c04f,a*.33,1.02,.03,upper);add(new THREE.SphereGeometry(.035,8,6),0x1a1010,a*.11,1.16,.3,upper)}
+add(new THREE.SphereGeometry(.33,18,14),0xc98e6c,0,1.1,0,upper);add(new THREE.SphereGeometry(.36,18,10,0,7,0,1.25),0x1c1210,0,1.14,-.04,upper);
+add(new THREE.SphereGeometry(.2,12,8),0x1c1210,0,1.1,-.36,upper);add(new THREE.SphereGeometry(.035,8,6),0xc0182c,0,1.26,.31,upper);
+/* three looks: cartoon, neon hologram, winter evening */
+const ramp=new THREE.DataTexture(new Uint8Array([120,120,120,190,190,190,255,255,255]),3,1,THREE.RGBFormat);ramp.needsUpdate=true;
+const skins=[];S.traverse(o=>{if(o.isMesh&&o.material.isMeshLambertMaterial&&!o.material.transparent){const c=o.material.color;
+  skins.push([o,[new THREE.MeshToonMaterial({color:c,gradientMap:ramp,map:o.material.map}),new THREE.MeshBasicMaterial({color:c.clone().lerp(new THREE.Color(0x22e6ff),.6),wireframe:true}),o.material]])}});
+const names=['cartoon','neon','winter evening'];let look3d=0;
+function restyle(){skins.forEach(([o,m])=>o.material=m[look3d]);
+  const bg=[0x9fd8ff,0x050714,0x0f1730][look3d];S.background.setHex(bg);S.fog.color.setHex(bg);
+  S.children.forEach(o=>{if(o.isPointLight)o.visible=look3d===2});
+  $('style').textContent='Style: '+names[look3d]}
+$('style').onclick=()=>{look3d=(look3d+1)%3;restyle()};
+restyle();
+const who=P.filter(p=>p.grand||p.uncle).map(p=>{const e=document.createElement('div');e.className='who'+(p.uncle?' uncle':'');
+  e.textContent=p.uncle?(p.uncle==='R'?'Uncle Ravi':'Uncle Mohan'):'Grandparents';document.body.appendChild(e);return{e,o:p.g[0]}});
+{const e=document.createElement('div');e.className='who';e.textContent='Namaste \ud83d\ude4f';document.body.appendChild(e);who.push({e,o:{x:-3.1,y:4.6,z:27.9,s:0}})}
+/* ---------- story ---------- */
+
+/* ---------- searching for a workable plan ---------- */
+const badges=[];
+function badge(t,text,bad){const e=document.createElement('div');e.className='who'+(bad?' uncle':'');e.textContent=text;document.body.appendChild(e);const b={e,o:{x:t.x,y:4.2,z:t.z,s:0}};who.push(b);badges.push(b)}
+function paint(t,hex){const s=skins.find(s=>s[0]===t.top);if(!s)return;if(!t.orig)t.orig=s[1].map(m=>m.color.clone());s[1].forEach((m,i)=>hex==null?m.color.copy(t.orig[i]):m.color.setHex(hex))}
+function resetViz(){for(const b of badges){b.e.remove();who.splice(who.indexOf(b),1)}badges.length=0;T.forEach(t=>paint(t,null))}
+/* a trial assigns each party to the warmest table with room that its rule allows; nothing is moved */
+function trial(order,rules){const load=new Map(T.map(t=>[t,0])),at=new Map();
+  for(const p of order){const t=byWarm.find(t=>load.get(t)+p.units<=10&&(!rules||rules(p,t,at)));if(t){load.set(t,load.get(t)+p.units);at.set(p,t)}}return at}
+function check(at){const bad=new Map(),flag=(t,s)=>{if(!bad.has(t))bad.set(t,[]);bad.get(t).push(s)};let miss=0;
+  for(const p of P){const t=at.get(p);if(!t){miss+=p.size;continue}
+    if(p.grand&&t.cold)flag(t,'Grandparents in the draught');
+    if(p.wheel&&!t.aisle)flag(t,'No room for wheels');else if(p.wheel&&t.cold)flag(t,'Wheelchair in the draught')}
+  const a=at.get(U[0]),b=at.get(U[1]);if(a&&b&&(a===b||(a.x<0)===(b.x<0))){flag(a,'Uncles too close');flag(b,'Uncles too close')}
+  return{bad,miss,n:[...bad.values()].reduce((s,x)=>s+x.length,0)}}
+function shuffled(a,seed){a=[...a];let x=seed;for(let i=a.length-1;i>0;i--){x=(x*1664525+1013904223)>>>0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const plans=[
+  ()=>trial(shuffled(P,7)),
+  ()=>trial([...P].sort((a,b)=>b.size-a.size)),
+  ()=>trial([...G,...W,...U,...R],(p,t,at)=>p.grand?!t.cold:p.wheel?t.aisle&&!t.cold:p.uncle==='R'?t.x<0&&!t.cold:p.uncle==='M'?t.x>0&&!t.cold&&at.get(U[0])!==t:true)];
+const planNames=['first come, first served','largest families first','grandparents, wheelchairs and uncles first'];
+function showTrial(k){resetViz();const at=plans[k](),r=check(at);
+  for(const t of new Set(at.values()))paint(t,r.bad.has(t)?0xff5a4d:0x62e6a5);
+  let shown=0;for(const[t,why]of r.bad){if(shown++<5)badge(t,why[0],true)}
+  if(r.bad.size>5)badge(byWarm[0],'+'+(r.bad.size-5)+' more tables break rules',true);
+  const bad=r.n+(r.miss?1:0);
+  return{r,bad,text:bad?`Try ${k+1}: ${planNames[k]}. ${r.n} rule${r.n==1?'':'s'} broken${r.miss?', '+r.miss+' guests without a seat':''}.`:`Try ${k+1}: ${planNames[k]}. Every rule holds and all ${P.reduce((a,p)=>a+p.size,0)} guests have a seat.`}}
+const tags=[];
+function tag(text,x,y,z){const e=document.createElement('div');e.className='tag';e.textContent=text;document.body.appendChild(e);tags.push({e,v:new THREE.Vector3(x,y,z)})}
+tag('Fireplaces: warm zone',-19,5,-30);tag('Bride and groom',0,7.5,-26.5);tag('Draughty door',-27,6,14);
+const steps=['Survey the warm zone','Everyone wants the same tables','Try: first come, first served','Try: largest families first','Try: rules first','Seat grandparents','Fit wheelchairs','Separate the uncles','Seat everyone else','Handle late RSVP'];
+steps.forEach(s=>{const d=document.createElement('div');d.textContent=s;$('tasks').appendChild(d)});
+function step(i,text,cap,focus){[...$('tasks').querySelectorAll('div')].forEach((d,k)=>{d.className=k<i?'done':k==i?'on':'';});$('msg').textContent=text;$('msg').className='p';$('cap').textContent=cap;if(focus){ring.position.set(focus.x,1.3,focus.z);goal=[0,focus.z+1]}}
+let clock=0,stage=0,next=0,lateDone=false,paused=false,follow=true;
+let yaw=0,zoom=1,drag=null,dragged=false;const keys=new Set();
+const go=(list,gap)=>list.filter(p=>p.t).forEach((p,i)=>send(p,i*gap));
+const acts=[
+ ()=>{step(0,'The warm zone is by the fire, far from the door.','The bride and groom are on stage',byWarm[0]);return 4},
+ ()=>{resetViz();const hot=byWarm.slice(0,6);hot.forEach(t=>paint(t,0xff8a3d));badge(byWarm[0],P.length+' families, 10 seats',true);
+   step(1,`All ${P.length} families rank tables the same way: warmest first.`,'Everyone wants the same warm tables',byWarm[0]);return 5},
+ ()=>{const x=showTrial(0);step(2,x.text,'Try 1: simply let everyone in',byWarm[0]);return 6},
+ ()=>{const x=showTrial(1);step(3,x.text,'Try 2: big families first still ignores the rules',byWarm[0]);return 6},
+ ()=>{const x=showTrial(2);step(4,x.text,'Try 3: this plan works',byWarm[0]);return 6},
+ ()=>{resetViz();step(5,'Grandparents arrive. You choose their tables.','Grandparents first',{x:0,z:19.5});startPlacing(G,6);return 0},
+ ()=>{step(6,'Wheelchair families arrive. You choose their tables.','Wheelchairs need an aisle table with an extra space',{x:0,z:19.5});startPlacing(W,7);return 0},
+ ()=>{step(7,'Uncle Ravi and Uncle Mohan. You choose their tables.','Keep those two uncles apart',{x:0,z:19.5});startPlacing(U,8);return 0},
+ ()=>{step(8,'Everyone else arrives, largest families first. You choose.','Click a table for each family',{x:0,z:19.5});startPlacing(R,9);return 0},
+ ()=>{step(9,'All seated. Press Next: a late family is about to RSVP.','Plan complete… or is it?');return 6},
+ ()=>{rsvp();return 0},
+ ()=>{startMeal();return 0}
+];
+
+/* ---------- seating table: plan the groups before the drill ---------- */
+const PL=P.slice();
+const pUsed=(id,ex)=>PL.reduce((a,p)=>a+(p.plan===id&&p!==ex?p.units:0),0);
+function pWarn(p,t){const w=[];
+  if(p.grand&&t.cold)w.push('in the draught');
+  if(p.wheel&&!t.aisle)w.push('no room for wheels');else if(p.wheel&&t.cold)w.push('in the draught');
+  if(p.uncle){const q=PL.find(u=>u.uncle&&u!==p),qt=q&&q.plan?T[q.plan-1]:null;if(qt&&(qt===t||(qt.x<0)===(t.x<0)))w.push('too close to the other uncle')}
+  return w.join(', ')}
+const prow=PL.map(p=>{const tr=document.createElement('tr'),sel=document.createElement('select'),st=document.createElement('td'),c=document.createElement('td');
+  sel.onchange=()=>{p.plan=+sel.value||undefined;refreshPlan()};c.appendChild(sel);
+  const td=x=>Object.assign(document.createElement('td'),{textContent:x});
+  tr.append(td(p.name),td(p.size+(p.wheel?' + wheelchair':'')),td(p.grand?'Grandparents':p.wheel?'Wheelchair':p.uncle?'Uncle':'Family'),c,st);
+  $('ptab').tBodies[0].appendChild(tr);return{p,sel,st}});
+function refreshPlan(){
+  prow.forEach(({p,sel,st})=>{const cur=p.plan||0;sel.innerHTML='';sel.add(new Option('— choose a table —',''));
+    T.forEach(t=>{const free=10-pUsed(t.id,p),o=new Option('Table '+t.id+(t.cold?' · draught':'')+(t.aisle?' · aisle':'')+' · '+free+' free',t.id);o.disabled=free<p.units&&t.id!==cur;sel.add(o)});
+    sel.value=cur||'';const w=cur?pWarn(p,T[cur-1]):'';st.textContent=cur?(w?'⚠ '+w:'✓ ok'):'';st.style.color=w?'#ffb454':'#7be0a4'});
+  const placed=PL.filter(p=>p.plan),bad=placed.filter(p=>pWarn(p,T[p.plan-1])).length,left=PL.length-placed.length;
+  $('pstat').textContent=placed.reduce((a,p)=>a+p.size,0)+' of '+PL.reduce((a,p)=>a+p.size,0)+' guests planned · '+(bad?bad+' rule problem'+(bad>1?'s':''):'no rule problems')+(left?' · '+left+' groups left for you to seat by hand':'')}
+function autoFill(){
+  /* best fit: the table where the group fits and leaves the least room (ties go to the warmest), so all 400 guests fit */
+  const fit=(p,ok)=>{let b=null,bl=99;for(const t of byWarm){if(!ok(t))continue;const l=10-pUsed(t.id)-p.units;if(l<0)continue;if(l<bl){b=t;bl=l}}return b};
+  const order=[...PL.filter(p=>p.wheel),...PL.filter(p=>p.uncle),...PL.filter(p=>p.grand),...PL.filter(p=>!p.wheel&&!p.uncle&&!p.grand).sort((a,b)=>b.units-a.units)];
+  for(const p of order){if(p.plan)continue;let t;
+    if(p.wheel)t=fit(p,t=>t.aisle&&!t.cold);
+    else if(p.uncle){const q=PL.find(u=>u.uncle&&u!==p),qt=q&&q.plan&&T[q.plan-1],side=qt?(qt.x<0?1:-1):(p.uncle==='R'?-1:1);t=fit(p,t=>!t.cold&&Math.sign(t.x)===side&&t!==qt)}
+    else if(p.grand)t=fit(p,t=>!t.cold);
+    if(!t)t=fit(p,()=>true);if(t)p.plan=t.id}
+  refreshPlan()}
+$('pauto').onclick=autoFill;
+$('pclear').onclick=()=>{PL.forEach(p=>p.plan=undefined);refreshPlan()};
+$('pgo').onclick=()=>{$('plan').style.display='none';const n=PL.filter(p=>p.plan).length;
+  $('cap').textContent=n?n+' groups are planned. Click Next to start; they sit where your table says.':'Nothing planned: you will seat every group by hand. Click Next to start.'};
+$('planb').onclick=()=>{if(stage>=6){$('cap').textContent='The seating table can only be edited before seating starts.';return}$('plan').style.display='flex'};
+refreshPlan();
+/* ---------- every group waits by the door and sits at the table the planner clicks (hall, late RSVP and dinner) ---------- */
+let mode='hall',placing=null,pending=false,phase=0,skipped=0,curList=[];const waitQ=[];
+const wl=(()=>{const e=document.createElement('div');e.className='who';document.body.appendChild(e);const w={e,o:{x:0,y:5.4,z:19.5,s:undefined}};who.push(w);return w})();
+const dn=()=>mode==='dinner',tabs=()=>dn()?M:T,TK=()=>dn()?'m':'t';
+function warn(p,t){const k=TK(),mid=dn()?45:0,w=[];
+  if(p.grand&&t.cold)w.push('in the draught');
+  if(p.wheel&&!t.aisle)w.push('no room for wheels there');else if(p.wheel&&t.cold)w.push('wheelchair in the draught');
+  if(p.uncle){const q=U.find(u=>u!==p);if(q&&q[k]&&(q[k]===t||(q[k].x<mid)===(t.x<mid)))w.push('too close to the other uncle')}
+  return w.join(', ')}
+/* late family: free room at a table by moving the smallest ordinary families elsewhere */
+function lateFix(t,p){let need=p.units-(10-used(t));if(need<=0)return[];const moves=[],extra=new Map();
+  for(const q of t.parties.filter(q=>!q.grand&&!q.wheel&&!q.uncle).sort((a,b)=>b.size-a.size)){
+    if(need<=0)break;
+    const d=byWarm.find(d=>d!==t&&used(d)+(extra.get(d)||0)+q.units<=10);
+    if(d){moves.push([q,d]);extra.set(d,(extra.get(d)||0)+q.units);need-=q.units}}
+  return need<=0?moves:null}
+const canSit=p=>p.late&&!dn()?true:tabs().some(t=>used(t)+p.units<=10);
+function startPlacing(list,n){follow=false;stageView=close=false;dining=dn();$('cam').textContent='Follow planner';
+  if(!dn()){me.position.set(0,0,23);me.rotation.y=Math.PI}
+  phase=n;curList=list;skipped=0;waitQ.push(...list);callNext()}
+function callNext(){pending=false;placing=null;
+  while(waitQ.length){const p=waitQ.shift();if(canSit(p)){placing=p;break}skipped+=p.size}
+  if(!placing){wl.o.s=undefined;
+    if(dn()){endWave();return}
+    if(dn()||stage===phase){const k=TK(),bad=curList.filter(p=>p[k]&&warn(p,p[k])).length,ruled=curList.some(p=>p.grand||p.wheel||p.uncle);
+      const txt=(skipped?skipped+' guests found no free table. ':'')+(ruled?(bad?bad+' group'+(bad>1?'s break':' breaks')+' a rule. ':'All rules hold. '):'');
+      if(dn()){usher=false;$('cap').textContent='Dinner is served. '+txt+'Rules checked: grandparents, wheelchairs and uncles.'}
+      else $('cap').textContent='Done. '+(lateNote&&phase===11?lateNote:'')+txt+'Press Next '+['for the wheelchair families.','for the uncles.','for everyone else.','to continue.','to continue.','for dinner.'][phase-6]}
+    return}
+  if(!dn()&&placing.plan){const t=T[placing.plan-1];if(t&&used(t)+placing.units<=10){wl.o.s=undefined;placeAt(t);return}}
+  if(dn()&&autoDine){const t=pickDine(placing);if(t){placeAt(t);return}}
+  const p=placing,n=p.g.length,wx=dn()?29.8:0,wz=dn()?3:19.5;
+  wl.o.x=wx;wl.o.z=wz;
+  p.g.forEach((o,k)=>{const off=(k-(n-1)/2)*.9;
+    if(dn()){const t=p.t,rx=t.x+(o.x-t.x)*1.5,rz=t.z+(o.z-t.z)*1.5,cz=t.z<18?t.z+3:t.z-3;
+      o.path=[[o.x,o.z],[rx,rz],[rx,cz],[25,cz],[25,3],[wx,wz+off]];o.mt={x:60,z:wz};o.d=4}
+    else{o.path=[[o.x,o.z],[off,wz]];o.d=2}
+    o.s=clock;o.jump=0});
+  wl.e.textContent=p.name+' · '+p.size+' guests'+(p.wheel?' · wheelchair':'');wl.o.s=0;
+  ring.position.set(wx,1.3,wz);
+  $('cap').textContent=p.name+' ('+p.size+' guests) wait '+(dn()?'at the dining room door'+(p.t.cold?', they sat in the draught':''):'by the door')+'. Click the '+(dn()?'dining ':'')+'table where they should sit.'+(p.late&&!dn()?' To make room, press Move a group.':'')}
+function placeAt(t){const p=placing;if(!p)return false;
+  const moves=used(t)+p.units<=10?[]:null;
+  if(!moves){$('cap').textContent=p.late&&!dn()?'Table '+t.id+' has '+(10-used(t))+' free seats. The late family needs '+p.units+' (6 guests and a wheelchair space). Pick another table, or press Move a group to make room first.':'Table '+t.id+' has '+(10-used(t))+' free seats and '+p.name+' need '+p.units+'. Pick another table.';return true}
+  let moved=0;
+  if(moves.length){resetViz();
+    moves.forEach(([q,d],i)=>{t.parties.splice(t.parties.indexOf(q),1);d.parties.push(q);q.t=d;moved+=q.size;send(q,1+i*.5,true)});
+    t.parties.forEach(q=>send(q,.3,true));
+    paint(t,0x62e6a5);badge(t,'Late family places');moves.forEach(([q,d])=>{paint(d,0xf4bd4f);badge(d,'+'+q.size+' moved here')})}
+  t.parties.push(p);p[TK()]=t;let i=0;for(const q of t.parties){if(q===p)break;i+=q.units}
+  p.g.forEach((o,k)=>{const[x,z]=spot(t,i+k);
+    if(dn()){if(o.chair)setTimeout(()=>mchairAt((t.id-1)*10+i+k,false));
+      const vx=lane(t),h=p.t,door=o.x>27,rx=h.x+(o.x-h.x)*1.5,rz=h.z+(o.z-h.z)*1.5,cz=h.z<18?h.z+3:h.z-3;
+        o.path=door?[[o.x,o.z],[31,3],[vx,3],[vx,t.z],[x,z],[x,z]]:[[o.x,o.z],[rx,rz],[rx,cz],[25,cz],[25,3],[31,3],[vx,3],[vx,t.z],[x,z],[x,z]];o.mt=t;o.d=door?5:9}
+    else{if(o.chair)setTimeout(()=>chairAt((t.id-1)*10+i+k,false));o.path=[[o.x,o.z],[0,Math.min(z+3,24)],[x,z],[x,z]];o.d=2.6}
+    o.s=clock+k*.08;o.jump=0});
+  if(p.uncle&&!dn())tag(p.uncle==='R'?'Uncle Ravi':'Uncle Mohan',t.x,4,t.z);
+  placing=null;pending=true;wl.o.s=undefined;
+  if(!dn()){picked=t;panel(t)}
+  ring.position.set(t.x,1.3,t.z);
+  const w=warn(p,t);$('cap').textContent=p.name+' go to table '+t.id+'.'+(moved?' '+moved+' guests were moved to make room.':'')+(w?' Careful: '+w+'.':'');
+  later(dn()?.6:(p.plan?.5:1.2),callNext);return true}
+let lateNote='';
+/* work out, without touching anything, which moves and swaps free enough room at table t for party p */
+function planRoom(t,p){
+  const occ=new Map(T.map(x=>[x,used(x)])),lst=new Map(T.map(x=>[x,x.parties.slice()])),ops=[];
+  let need=p.units-(10-occ.get(t)),guard=0;
+  const movable=q=>!q.grand&&!q.wheel&&!q.uncle&&!q.late;
+  const better=(a,b)=>{if(!b)return true;const ao=a.gain>=need,bo=b.gain>=need;if(ao!==bo)return ao;return ao?a.cost<b.cost:(a.gain>b.gain||(a.gain===b.gain&&a.cost<b.cost))};
+  while(need>0&&guard++<30){let best=null;
+    for(const q of lst.get(t)){if(!movable(q))continue;
+      for(const d of T){if(d===t)continue;const free=10-occ.get(d);
+        if(free>=q.units){const o={type:'move',q,d,gain:q.units,cost:q.size};if(better(o,best))best=o}
+        for(const r of lst.get(d)){if(!movable(r)||r.units>=q.units||free<q.units-r.units)continue;
+          const o={type:'swap',q,r,d,gain:q.units-r.units,cost:q.size+r.size};if(better(o,best))best=o}}}
+    if(!best)break;
+    const{q,d,r}=best;lst.get(t).splice(lst.get(t).indexOf(q),1);lst.get(d).push(q);occ.set(t,occ.get(t)-q.units);occ.set(d,occ.get(d)+q.units);
+    if(r){lst.get(d).splice(lst.get(d).indexOf(r),1);lst.get(t).push(r);occ.set(d,occ.get(d)-r.units);occ.set(t,occ.get(t)+r.units)}
+    ops.push(best);need-=best.gain}
+  return need<=0?ops:null}
+function rsvp(){
+  if(lateDone||dined||stage<10)return;
+  if(placing||waitQ.length||pending){$('cap').textContent='Seat everyone first, then the late family can arrive.';return}
+  lateDone=true;mode='hall';$('m1').max=406;
+  stage=Math.max(stage,11);label();resetViz();
+  step(10,'A late family of 6 (one in a wheelchair) just RSVP’d. The planner finds room and exchanges families automatically.','Last-minute RSVP',{x:0,z:19.5});
+  const probe={size:6,wheel:1,units:7,late:1,grand:1};
+  /* 1. one table: aisle and warm first, then the plan that moves the fewest guests */
+  const pick=ok=>{let best=null;for(const t of T){if(!ok(t))continue;const ops=planRoom(t,probe);if(!ops)continue;
+      const c=ops.reduce((a,o)=>a+o.cost,0);if(!best||c<best.c||(c===best.c&&t.warm>best.t.warm))best={t,ops,c}}return best};
+  const best=pick(t=>t.aisle&&!t.cold)||pick(()=>true);
+  if(best){const late=party('Late family',6,{wheel:1,late:1,grand:1});guests(late);
+    const{t,ops}=best;let moved=0,swaps=0;const touched=new Set([t]);
+    ops.forEach(o=>{const{q,d,r}=o;t.parties.splice(t.parties.indexOf(q),1);d.parties.push(q);q.t=d;moved+=q.size;touched.add(d);
+      if(r){d.parties.splice(d.parties.indexOf(r),1);t.parties.push(r);r.t=t;moved+=r.size;swaps++}});
+    let n=0;touched.forEach(x=>{x.parties.forEach(q=>send(q,.3+(n++)*.12,true));refreshChairs(x)});
+    paint(t,0x62e6a5);badge(t,'Late family places');
+    touched.forEach(d=>{if(d!==t){paint(d,0xf4bd4f);badge(d,'Families exchanged')}});
+    lateNote=moved?moved+' guests were exchanged automatically ('+ops.length+' change'+(ops.length>1?'s':'')+(swaps?', '+swaps+' swap'+(swaps>1?'s':''):'')+') to make room at table '+t.id+'. ':'Table '+t.id+' already had room. ';
+    phase=11;curList=[late];skipped=0;placing=late;placeAt(t);
+    $('cap').textContent='Late family go to table '+t.id+'. '+lateNote;return}
+  /* 2. no single table can be cleared: seat them together as far as the free seats allow, wheelchair at the best table */
+  const ex=new Map(),free=t=>10-used(t)-(ex.get(t)||0),parts=[];
+  const wt=T.filter(t=>free(t)>=2).sort((a,b)=>((b.aisle&&!b.cold)-(a.aisle&&!a.cold))||((!b.cold)-(!a.cold))||b.warm-a.warm)[0];
+  if(wt){ex.set(wt,2);parts.push({t:wt,n:1,wheel:1});let left=5;
+    while(left>0){const t=T.filter(t=>free(t)>=1).sort((a,b)=>free(b)-free(a)||((!b.cold)-(!a.cold))||b.warm-a.warm)[0];if(!t)break;
+      const k=Math.min(free(t),left);ex.set(t,(ex.get(t)||0)+k);parts.push({t,n:k,wheel:0});left-=k}
+    if(left>0)parts.length=0}
+  if(parts.length){const subs=parts.map(x=>{const p=party(x.wheel?'Late family (wheelchair)':'Late family ('+x.n+' guest'+(x.n>1?'s':'')+')',x.n,{wheel:x.wheel,late:1});p.plan=x.t.id;guests(p);return p});
+    const ids=[...new Set(parts.map(x=>x.t.id))];paint(T[parts[0].t.id-1],0x62e6a5);ids.forEach(id=>badge(T[id-1],'Late family'));
+    lateNote='No single table could be cleared, even by swapping families, so the late family is seated close together at tables '+ids.join(', ')+'. ';
+    startPlacing(subs,11);return}
+  startPlacing([party('Late family',6,{wheel:1,late:1,grand:1})].map(p=>(guests(p),p)),11);
+  $('cap').textContent='The hall has no free seats left for 7 more people. Press Move a group to rearrange by hand.';
+}
+/* ---------- dinner: draught tables go first, then the warmer tables ---------- */
+let dining=false,usher=false,dined=false;const queue=[];
+function later(sec,fn){queue.push({at:clock+sec,fn})}
+const byWarmM=[...M].sort((a,b)=>b.warm-a.warm),MID=45,lane=t=>t.x>50?50:40,bySize=(a,b)=>b.size-a.size;
+let autoDine=false;
+/* dining rules: wheelchairs on the wide middle column (one extra place each), uncles on opposite sides, nobody who needs warmth in the draught */
+const diningOk=(p,t)=>p.wheel?t.aisle&&!t.cold:p.uncle==='R'?t.x<MID&&!t.cold:p.uncle==='M'?t.x>MID&&!t.cold:true;
+const pickDine=p=>byWarmM.find(t=>used(t)+p.units<=10&&diningOk(p,t));
+/* choose the groups that fit the 21 dining tables at once (wheelchairs and uncles first, then biggest families) */
+function batch(pool){const load=new Map(M.map(t=>[t,0])),out=[],sp=q=>q.wheel||q.uncle;
+  for(const p of[...pool.filter(sp),...pool.filter(q=>!sp(q)).sort(bySize)]){
+    const t=byWarmM.find(t=>load.get(t)+p.units<=10&&diningOk(p,t));
+    if(t){load.set(t,load.get(t)+p.units);out.push(p)}}
+  return out}
+/* every draught table swaps with a warm table that holds only ordinary families, so grandparent, wheelchair and uncle tables are never touched */
+let pairs=[],w1=[];
+function dinePlan(){P.forEach(p=>p.dined=0);
+  const only=t=>t.parties.length&&t.parties.every(q=>!q.grand&&!q.wheel&&!q.uncle&&!q.late);
+  const D=T.filter(t=>t.cold&&t.parties.length).sort((a,b)=>a.warm-b.warm),Wt=byWarm.filter(t=>!t.cold&&only(t));
+  pairs=D.slice(0,Wt.length).map((d,i)=>[d,Wt[i]]);w1=[]}
+/* ---------- dinner in two waves: draught tables first, then the warm tables (grandparents are served where they sit) ---------- */
+let wave=0;
+function startWave(w){wave=w;moveSel=null;$('mv').style.display='none';
+  if(w===2&&!pairs.length){startWave(3);return}
+  if(w!==2){M.forEach(t=>t.parties=[]);for(let n=0;n<M.length*10;n++)mchairAt(n,true);P.forEach(p=>p.m=null)}
+  resetViz();badge({x:31,z:3},'Door draught',true);badge({x:45,z:-30},'Dining room fireplaces');
+  let list,msg;
+  if(w===1){list=P.filter(p=>p.t&&p.t.cold).sort(bySize);msg='Wave 1: the guests from the draught tables eat first. '}
+  else if(w===2){list=pairs.flatMap(([d,t])=>t.parties).sort(bySize);msg='Wave 2: the warm families walk to dinner and the draught guests take the warm seats they leave. '}
+  else{list=batch(P.filter(p=>p.t&&!p.grand&&!p.dined));msg='Wave '+w+': the next warm tables go to dinner. Grandparents are served where they sit. ';
+    P.filter(p=>p.grand&&p.t&&!p.late).forEach(p=>badge(p.t,'Served at table'))}
+  if(!list.length){w<3?startWave(w+1):finale();return}
+  $('cap').textContent=msg+'Click a dining table for each group, or press Auto-seat dinner.';
+  startPlacing(list,12)}
+function sendBack(p,delay){const m=p.m,t=p.t;let i=0;for(const q of t.parties){if(q===p)break;i+=q.units}
+  p.g.forEach((o,k)=>{const[hx,hz]=spot(t,i+k),vx=lane(m),rx=t.x+(hx-t.x)*1.5,rz=t.z+(hz-t.z)*1.5,cz=t.z<18?t.z+3:t.z-3;
+    o.path=[[o.x,o.z],[vx,m.z],[vx,3],[31,3],[25,3],[25,cz],[rx,cz],[rx,rz],[hx,hz],[hx,hz]];o.mt=null;o.s=clock+delay+k*.08;o.d=7;o.jump=0})}
+function endWave(){const list=curList.filter(p=>p.m),w=wave,next=()=>startWave(w+1);
+  if(!list.length){next();return}
+  const bad=list.filter(p=>warn(p,p.m)).length,eat=()=>M.filter(t=>t.parties.length).forEach(t=>badge(t,'Eating'));
+  $('cap').textContent='Wave '+w+' is walking to the tables.'+(skipped?' '+skipped+' guests found no dining table.':'')+(bad?' '+bad+' group'+(bad>1?'s break':' breaks')+' a rule.':'');
+  if(w===1&&pairs.length){ /* draught guests stay seated and eat; the warm families arrive next */
+    later(5,()=>{eat();$('cap').textContent='Wave 1 (the draught guests) is eating.'});
+    later(10,()=>{w1=list;list.forEach(p=>p.dined=1);$('cap').textContent='Wave 1 has eaten. The warm tables now come to dinner.';next()});return}
+  if(w===2&&pairs.length){ /* warm families have left: draught guests walk to those warm seats, the warm families later take the draught tables */
+    later(.5,()=>{resetViz();
+      pairs.forEach(([d,t])=>{const a=d.parties,b=t.parties;d.parties=b;t.parties=a;a.forEach(p=>p.t=t);b.forEach(p=>p.t=d);paint(t,0x62e6a5);badge(t,'Draught guests move here')});
+      const mt=new Set();w1.forEach((p,i)=>{sendBack(p,i*.1);mt.add(p.m);p.m.parties.splice(p.m.parties.indexOf(p),1);p.m=null});mt.forEach(refreshM);
+      $('cap').textContent='Wave 2 is at dinner. The draught guests take the warm seats those families left, never the grandparents’ tables.'});
+    later(5,()=>{eat()});
+    later(10,()=>{resetViz();$('cap').textContent='Wave 2 has eaten. They walk back to the tables the draught guests left.';list.forEach((p,i)=>sendBack(p,i*.1))});
+    later(17.8+list.length*.1,()=>{list.forEach(p=>p.dined=1);next()});return}
+  later(5,()=>{eat();$('cap').textContent='Wave '+w+' is eating.'+(w>=3?' The grandparents are served at their tables.':'')});
+  later(10,()=>{resetViz();$('cap').textContent='Wave '+w+' has finished. Walking back to their seats in the hall.';list.forEach((p,i)=>sendBack(p,i*.1))});
+  later(17.8+list.length*.1,()=>{list.forEach(p=>p.dined=1);next()})}
+function finale(){wave=3;usher=false;resetViz();dining=false;stageView=true;close=follow=false;$('couple').textContent='Back to hall';
+  happy=true;happyBits.forEach(m=>m.visible=true);hearts.forEach(h=>h.visible=true);faceSprite.visible=true;
+  $('cap').textContent='Everyone has eaten and is back in their seats. The couple are delighted!'}
+function startMeal(){
+  if(dined)return;
+  if(stage<10||g.some(o=>o.path)||placing||waitQ.length||pending){$('cap').textContent='Let everyone finish taking their seats, then click Dinner';return}
+  dined=true;mode='dinner';moveMode=false;$('move').textContent='Move a group';$('mv').style.display='none';stage=acts.length;label();usher=true;dinePlan();
+  startWave(1);
+}
+function panel(t){$('feed').innerHTML='';const row=(a,b)=>{const d=document.createElement('div');d.append(a,Object.assign(document.createElement('span'),{textContent:b}));$('feed').appendChild(d)};
+  row('Table '+t.id,used(t)+'/10 places');row('Draught',t.cold?'Yes':'No');t.parties.forEach(p=>row(p.name,p.size))}
+let picked=null;
+const ray=new THREE.Raycaster();
+/* ---------- move or swap seated groups (hall tables, or dining tables during dinner) ---------- */
+let moveMode=false,moveSel=null;
+function refreshChairs(t){const b=(t.id-1)*10;for(let n=0;n<10;n++)chairAt(b+n,true);let i=0;for(const q of t.parties){q.g.forEach((o,k)=>{if(o.chair)chairAt(b+i+k,false)});i+=q.units}}
+function refreshM(t){const b=(t.id-1)*10;for(let n=0;n<10;n++)mchairAt(b+n,true);let i=0;for(const q of t.parties){q.g.forEach((o,k)=>{if(o.chair)mchairAt(b+i+k,false)});i+=q.units}}
+function sendDining(q){const t=q.m;let i=0;for(const r of t.parties){if(r===q)break;i+=r.units}
+  const vx=lane(t);
+  q.g.forEach((o,k)=>{const[x,z]=spot(t,i+k);o.path=[[o.x,o.z],[vx,t.z],[x,z],[x,z]];o.mt=t;o.s=clock;o.d=2.5;o.jump=0})}
+function resit(t){t.parties.forEach(q=>dn()?sendDining(q):send(q,.3,true));dn()?refreshM(t):refreshChairs(t)}
+function showMv(t){const k=TK(),b=$('mv');b.innerHTML='';b.style.display='block';
+  const h=document.createElement('b');h.textContent='Table '+t.id+' · '+used(t)+'/10 seats'+(t.cold?' · draught':'');b.appendChild(h);
+  if(!t.parties.length)b.append('Empty table');
+  const swapping=moveSel&&moveSel[k]!==t;
+  t.parties.forEach(p=>{const x=document.createElement('button');x.append((swapping?'Swap with ':'')+p.name,Object.assign(document.createElement('span'),{textContent:p.size}));
+    if(p===moveSel)x.className='sel';
+    x.onclick=()=>{if(swapping){swap(moveSel,p);return}moveSel=p;showMv(t);ring.position.set(t.x,1.3,t.z);$('cap').textContent='Now click the table where '+p.name+' should go.'};b.appendChild(x)})}
+function swap(a,b){const k=TK(),ta=a[k],tb=b[k];
+  if(used(tb)-b.units+a.units>10||used(ta)-a.units+b.units>10){$('cap').textContent=a.name+' and '+b.name+' do not fit in each other’s places. Pick another group or table.';return}
+  ta.parties.splice(ta.parties.indexOf(a),1);tb.parties.splice(tb.parties.indexOf(b),1);ta.parties.push(b);tb.parties.push(a);a[k]=tb;b[k]=ta;
+  resit(ta);resit(tb);moveSel=null;showMv(tb);ring.position.set(tb.x,1.3,tb.z);
+  const w=[warn(a,tb),warn(b,ta)].filter(Boolean).join('; ');
+  $('cap').textContent=a.name+' and '+b.name+' swapped tables.'+(w?' Careful: '+w+'.':'')+' Pick another group, or press Done moving.'}
+function moveClick(t){const k=TK();
+  if(!moveSel){if(!dn())picked=t;ring.position.set(t.x,1.3,t.z);showMv(t);$('cap').textContent='Pick the group to move from table '+t.id+' (panel on the right).';return}
+  const p=moveSel,old=p[k];
+  if(t===old){$('cap').textContent=p.name+' already sit at table '+t.id+'. Click a different table.';return}
+  if(used(t)+p.units>10){$('cap').textContent='Table '+t.id+' has '+(10-used(t))+' free seats and '+p.name+' need '+p.units+'. Pick another table, or click a group in the panel to swap.';showMv(t);return}
+  old.parties.splice(old.parties.indexOf(p),1);t.parties.push(p);p[k]=t;resit(old);resit(t);
+  moveSel=null;if(!dn())picked=t;ring.position.set(t.x,1.3,t.z);showMv(t);
+  const w=warn(p,t);$('cap').textContent=p.name+' moved to table '+t.id+'.'+(w?' Careful: '+w+'.':'')+' Pick another group to move, or press Done moving.'}
+$('move').onclick=()=>{
+  moveMode=!moveMode;moveSel=null;$('move').textContent=moveMode?'Done moving':'Move a group';
+  if(moveMode){follow=false;stageView=close=false;dining=dn();$('cam').textContent='Follow planner';$('cap').textContent='Click a table, pick one of its groups, then click the table it should move to (or a group there to swap).'}
+  else{$('mv').style.display='none';$('cap').textContent=placing?placing.name+' wait by the door. Click the table where they should sit.':'Seats updated.'}};
+
+$('gl').onclick=e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);if(dragged)return;const h=ray.intersectObjects((mode==='dinner'?M:T).map(t=>t.top))[0];if(moveMode){if(h)moveClick(h.object.userData.t);return}
+  if(h&&placing&&placeAt(h.object.userData.t))return;
+  if(h&&mode==='hall'){picked=h.object.userData.t;panel(picked);ring.position.set(picked.x,1.3,picked.z);goal=[0,picked.z+1]}};
+$('play').onclick=()=>{paused=!paused;$('play').textContent=paused?'Play':'Pause'};
+$('cam').onclick=()=>{follow=!follow;$('cam').textContent=follow?'Overview':'Follow planner';stageView=close=dining=false;$('people').textContent='See the guests';$('couple').textContent='See the couple'};
+$('late').onclick=()=>{if(stage<10){$('cap').textContent='Seating still in progress';return}rsvp()};
+$('again').onclick=()=>location.reload();
+$('meal').onclick=()=>startMeal();
+$('auto').onclick=()=>{autoDine=!autoDine;$('auto').textContent='Auto-seat dinner: '+(autoDine?'on':'off');if(autoDine&&dn()&&placing&&!pending){const t=pickDine(placing);if(t)placeAt(t)}};
+$('dining').onclick=()=>{dining=!dining;stageView=close=false;if(dining)follow=false};
+/* Nothing advances on its own: every click on Next (or the N key) runs exactly one step, immediately */
+const nextNames=['Survey the hall','Why it is hard','Try 1','Try 2','Try 3','Place grandparents','Place wheelchairs','Place uncles','Place everyone else','Finish seating','Late RSVP','Dinner seating'];
+function label(){const n=$('next');if(stage>=acts.length){n.textContent='All steps done';n.disabled=true}else n.textContent='Next \u25B6 '+nextNames[stage]+' ('+(stage+1)+'/'+acts.length+')'}
+function settle(){for(const o of g)if(o.path){const e=o.path[o.path.length-1];o.x=e[0];o.z=e[1];o.path=null;o.s=Math.min(o.s,clock)}}
+$('next').onclick=()=>{if(stage>=acts.length)return;if(placing||waitQ.length||pending){$('cap').textContent='Seat everyone first: '+(placing?'click a table for '+placing.name+'.':'the next group is on its way.');return}paused=false;$('play').textContent='Pause';settle();acts[stage++]();label()};
+addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat)$('next').click()});
+label();
+$('cap').textContent='Walk with WASD, arrows or the pad. Drag to look. Nothing moves until you click Next (or press N).';
+addEventListener('keydown',e=>{if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();keys.add(e.code)}});
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+for(const b of document.querySelectorAll('#pad button')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.k)}
+$('gl').onpointerdown=e=>{drag=[e.clientX,e.clientX];dragged=false;$('gl').setPointerCapture(e.pointerId)};
+$('gl').onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.006;drag[0]=e.clientX;if(Math.abs(e.clientX-drag[1])>5)dragged=true};
+$('gl').onpointerup=$('gl').onpointercancel=()=>drag=null;
+$('gl').onwheel=e=>{zoom=Math.max(.5,Math.min(1.8,zoom+e.deltaY*.001))};
+let stageView=false,close=false;
+$('people').onclick=()=>{close=!close;stageView=follow=dining=false;$('people').textContent=close?'Back to hall':'See the guests';$('couple').textContent='See the couple';$('cam').textContent='Follow planner'};
+$('couple').onclick=()=>{stageView=!stageView;close=dining=false;$('people').textContent='See the guests';$('couple').textContent=stageView?'Back to hall':'See the couple'};
+const mm=$('mm').getContext('2d');
+function hud(){
+  $('dining').textContent=dining?'Back to hall':'Dining room';
+  mm.clearRect(0,0,160,140);
+  for(const t of T){const n=t.parties.reduce((a,p)=>a+p.g.filter(o=>o.s!==undefined&&!o.path).length,0);mm.fillStyle=n?'#62e6a5':t.cold?'#5c86b8':'#5b4f80';mm.fillRect(75+t.x*3,66+t.z*3,10,10)}
+  mm.fillStyle='#f4bd4f';mm.fillRect(77+me.position.x*3,68+me.position.z*3,6,6);
+  const seated=g.filter(o=>o.s!==undefined&&!o.path).length;
+  const rules=P.filter(p=>p.grand||p.wheel||p.uncle),met=rules.filter(p=>p.g.every(o=>o.s!==undefined&&!o.path)&&p.t&&!p.t.cold&&(!p.wheel||p.t.aisle)).length;
+  $('n').textContent=seated+' / '+g.length;$('m1').value=seated;$('c').textContent=met+' / '+rules.length;$('m2').value=met/rules.length;
+  if(!picked){const t=T.find(t=>t.x===ring.position.x&&t.z===ring.position.z);if(t)panel(t)}
+}
+function size(){rn.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const look=new THREE.Vector3(),want=new THREE.Vector3(),aim=new THREE.Vector3(),v=new THREE.Vector3();
+let last=performance.now(),acc=0;cam.position.set(0,45,50);
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!paused){clock+=dt;
+    const has=(...k)=>k.some(c=>keys.has(c))?1:0;
+    const side=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft'),fwd=has('KeyW','ArrowUp')-has('KeyS','ArrowDown');
+    if(side||fwd){const l=Math.hypot(side,fwd),dx=(side*Math.cos(yaw)-fwd*Math.sin(yaw))/l,dz=(-side*Math.sin(yaw)-fwd*Math.cos(yaw))/l;
+      {const nx=me.position.x+dx*9*dt,nz=Math.max(-22,Math.min(25,me.position.z+dz*9*dt)),door=Math.abs(nz-3)<2.3,inMeal=me.position.x>28;
+        me.position.x=Math.max(inMeal&&!door?28.7:-27,Math.min(inMeal||door?60.5:27.3,nx));me.position.z=nz}
+      me.rotation.y=Math.atan2(dx,dz);legs.forEach((g,i)=>g.rotation.x=Math.sin(clock*10+i*Math.PI)*.6)}
+    else if(usher){const ux=24.5-me.position.x,uz=3-me.position.z,l=Math.hypot(ux,uz);
+      if(l>.5){me.position.x+=ux/l*9*dt;me.position.z+=uz/l*9*dt;me.rotation.y=Math.atan2(ux,uz);legs.forEach((g,i)=>g.rotation.x=Math.sin(clock*10+i*Math.PI)*.6)}
+      else{me.rotation.y=Math.PI/2;legs.forEach(g=>g.rotation.x=0)}}
+    else legs.forEach(g=>g.rotation.x=0);
+    for(let i=queue.length-1;i>=0;i--)if(clock>=queue[i].at)queue.splice(i,1)[0].fn();
+    g.forEach(place);for(const m of Object.values(K))m.instanceMatrix.needsUpdate=true;
+    snow.position.y=-(clock*1.6%8);flames.forEach((f,i)=>f.scale.y=1+Math.sin(clock*9+i*2)*.2);ring.scale.setScalar(1+Math.sin(clock*4)*.05)}
+  const far=Math.max(1,1.25/cam.aspect);
+  const arriving=g.some(o=>o.path&&o.z>21&&clock>o.s-.6);upper.rotation.x+=((arriving?.45:0)-upper.rotation.x)*.08;
+  couple.forEach((p,i)=>{p.rotation.y=(i?-1:1)*(.35+Math.sin(clock*1.5)*.15);p.position.y=1.4+Math.abs(Math.sin(clock*(happy?4:2)))*(happy?.3:.08)});
+  if(happy){hearts.forEach(h=>{const u=h.userData,t=(clock*.5+u.ph)%4;h.position.set(u.x*1.3+Math.sin(clock+u.ph)*.5,4+t*2,-25)});faceSprite.position.y=10+Math.sin(clock*3)*.3}
+  if(stageView||false){want.set(0,8,-11);aim.set(0,5,-27)}
+  else if(dining){want.set(22,36*far,34);aim.set(45,0,-4)}
+  else if(close){const t=W[0].t||byWarm[0];want.set(t.x,6,t.z+9);aim.set(t.x,1,t.z)}
+  else if(follow){want.set(me.position.x+Math.sin(yaw)*13*zoom,9*zoom,me.position.z+Math.cos(yaw)*13*zoom);aim.set(me.position.x-Math.sin(yaw)*5,2,me.position.z-Math.cos(yaw)*5)}
+  else{want.set(Math.sin(yaw)*40*far*zoom,40*far*zoom,Math.cos(yaw)*40*far*zoom);aim.set(0,0,-5)}
+  cam.position.lerp(want,.04);look.lerp(aim,.06);cam.lookAt(look);
+  for(const{e,o}of who){v.set(o.x,o.y||3,o.z).project(cam);const on=o.s!==undefined&&!(clock<o.s&&o.z>=27)&&v.z<1;e.style.display=on?'':'none';e.style.left=(v.x+1)/2*innerWidth+'px';e.style.top=(1-v.y)/2*innerHeight+'px'}
+  for(const t of tags){v.copy(t.v).project(cam);t.e.style.display=v.z<1?'':'none';t.e.style.left=(v.x+1)/2*innerWidth+'px';t.e.style.top=(1-v.y)/2*innerHeight+'px'}
+  if((acc+=dt)>.2){acc=0;hud()}
+  rn.render(S,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

@@ -1,0 +1,28 @@
+{
+  "Comment": "Late RSVP: try the smallest reshuffle first, fall back to a full redraw",
+  "StartAt": "SmallReshuffle",
+  "States": {
+    "SmallReshuffle": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": { "FunctionName": "${ReshuffleFunctionArn}", "Payload.$": "$" },
+      "OutputPath": "$.Payload",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "FitsWithoutRedraw"
+    },
+    "FitsWithoutRedraw": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.ok", "BooleanEquals": true, "Next": "ReturnPlan" }],
+      "Default": "FullRedraw"
+    },
+    "FullRedraw": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": { "FunctionName": "${RedrawFunctionArn}", "Payload.$": "$" },
+      "OutputPath": "$.Payload",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "ReturnPlan"
+    },
+    "ReturnPlan": { "Type": "Pass", "OutputPath": "$.snapshot", "End": true }
+  }
+}

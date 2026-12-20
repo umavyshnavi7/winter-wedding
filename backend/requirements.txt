@@ -1,0 +1,1 @@
+# Lambda needs no extra packages (boto3 is built in). Local dev uses requirements-local.txt.
