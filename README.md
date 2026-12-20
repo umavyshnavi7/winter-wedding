@@ -1,6 +1,6 @@
 # HearthSeat
 
-React (Vite) frontend + Python (FastAPI) backend for seating 400 guests at a winter wedding.
+React frontend + Python (FastAPI) backend for seating 400 guests at a winter wedding.
 
 ## Run locally
 Backend (port 8000):
@@ -54,3 +54,185 @@ GET /api/plan, POST /api/reset, POST /api/mode, POST /api/late-rsvp (the last th
 ## Fair mode
 POST /api/mode {"fair":true,"seed":1} seats ordinary families by a seeded lottery (fairest of 40 valid draws). The dashboard shows the warmth gap between big and small families.
 # winter-wedding
+
+# Shaadi Seating Solver 🎉
+
+## Automated Wedding Guest Seating Management System
+
+### 1. Project Overview
+
+Shaadi Seating Solver is an automated wedding seating management application designed to organize seating arrangements for approximately 400 guests at a winter wedding.
+
+The system uses predefined seating rules and algorithms to allocate guests to suitable tables while considering accessibility, family conflicts, seating preferences, and last-minute RSVP changes.
+
+### 2. Problem Statement
+
+Arranging seating for 400 wedding guests is challenging because:
+
+- Grandparents need seats away from cold drafts.
+- Wheelchair users require accessible seating and sufficient movement space.
+- Two specific family members must be seated at separate tables.
+- Guests prefer warm and comfortable tables.
+- Last-minute RSVP changes can disturb existing seating arrangements.
+
+Manual seating arrangements are time-consuming and difficult to maintain.
+
+### 3. Proposed Solution
+
+Shaadi Seating Solver automates the seating arrangement process using predefined constraints and algorithms.
+
+The application will:
+
+1. Collect guest details and preferences.
+2. Automatically allocate guests to suitable tables.
+3. Prioritize elderly guests.
+4. Reserve accessible spaces for wheelchair users.
+5. Keep specified guests at separate tables.
+6. Update seating arrangements when RSVP changes occur.
+7. Display the final seating chart.
+
+### 4. Key Features
+
+- Automated guest allocation.
+- Table capacity management.
+- Elderly guest seating priority.
+- Wheelchair accessibility.
+- Family conflict management.
+- Last-minute RSVP updates.
+- Interactive seating chart.
+- Seating arrangement validation.
+
+### 5. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend development |
+| Vite | Frontend development server and build tool |
+| Python | Backend programming |
+| FastAPI | Backend API development |
+| AWS Amplify | Frontend hosting and deployment |
+| AWS Lambda | Executes backend seating functions |
+| AWS Step Functions | Coordinates the seating workflow |
+| Database | Stores guest and seating information |
+
+### 6. System Architecture
+
+```text
+       ORGANIZER
+           |
+           v
+      REACT + VITE
+        FRONTEND
+           |
+           v
+        FASTAPI
+        BACKEND
+           |
+           v
+    AWS STEP FUNCTIONS
+           |
+           v
+       AWS LAMBDA
+           |
+           v
+    SEATING ALGORITHM
+           |
+           v
+    RULE VALIDATION
+           |
+           v
+    OPTIMIZED SEATING
+           |
+           v
+      REACT DISPLAY
+```
+
+### 7. AWS Services
+
+**AWS Amplify**
+- Hosts the React frontend.
+- Deploys the application.
+
+**AWS Lambda**
+- Executes seating allocation logic.
+- Processes guest information.
+- Validates seating restrictions.
+- Handles seating updates.
+
+**AWS Step Functions**
+- Coordinates backend operations.
+- Manages the seating allocation workflow.
+- Handles validation and reallocation.
+
+### 8. Application Workflow
+
+1. Organizer opens the application.
+2. Guest information is entered through the React interface.
+3. React sends guest details to the FastAPI backend.
+4. FastAPI validates the incoming information.
+5. Seating allocation workflow is triggered.
+6. Lambda executes the seating algorithm.
+7. The system checks seating restrictions and table capacity.
+8. The updated seating plan is returned.
+9. React displays the final seating chart.
+10. When an RSVP changes, the system updates the seating arrangement.
+
+### 9. Project Structure
+
+```text
+shaadi-seating-solver/
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── GuestForm.jsx
+│   │   │   ├── SeatingChart.jsx
+│   │   │   └── Dashboard.jsx
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── index.html
+│   └── package.json
+│
+├── backend/
+│   ├── main.py
+│   ├── seating_algorithm.py
+│   ├── models.py
+│   ├── validation.py
+│   └── requirements.txt
+│
+├── README.md
+└── .gitignore
+```
+
+### 10. Seating Constraints
+
+| Constraint | Description |
+|---|---|
+| Guest capacity | Do not exceed table capacity |
+| Grandparents | Place away from draughts |
+| Wheelchair users | Provide accessible seating and pathways |
+| Family conflicts | Keep specified guests at separate tables |
+| Preferences | Consider warm and comfortable tables |
+| RSVP changes | Update the seating arrangement |
+
+### 11. Future Enhancements
+
+- Drag-and-drop seating management.
+- PDF seating chart generation.
+- Email-based RSVP tracking.
+- Real-time seating updates.
+- Advanced constraint optimization.
+
+### 12. Expected Outcome
+
+A user-friendly and automated wedding seating application that efficiently manages 400 guests, respects seating restrictions, provides accessibility, and adjusts arrangements when last-minute RSVP changes occur.
+
+### 13. Project Category
+
+Cloud Computing | Web Application | Serverless Automation
+
+**Frontend:** React + Vite
+
+**Backend:** Python + FastAPI
+
+**Cloud:** AWS Amplify + AWS Lambda + AWS Step Functions
